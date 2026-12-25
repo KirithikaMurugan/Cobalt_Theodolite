@@ -27,7 +27,7 @@ export class Player {
     this.onGround = false;
   }
 
-  update(dt, input, groundY, worldWidth, bridge = null) {
+  update(dt, input, platforms, worldWidth, bridge = null) {
     const moveLeft = input.isKeyDown("ArrowLeft") || input.isKeyDown("KeyA");
     const moveRight = input.isKeyDown("ArrowRight") || input.isKeyDown("KeyD");
     const jumpPressed =
@@ -76,7 +76,7 @@ export class Player {
       this.vx = 0;
     }
 
-    // Ground & laser bridge collision
+    // Platform & laser bridge collision
     let landed = false;
 
     if (bridge && this.vy >= 0) {
@@ -95,10 +95,17 @@ export class Player {
       }
     }
 
-    if (!landed && this.y + this.height >= groundY) {
-      this.y = groundY - this.height;
-      this.vy = 0;
-      landed = true;
+    if (!landed && this.vy >= 0) {
+      const newBottom = this.y + this.height;
+      for (const p of platforms) {
+        const overlapsX = this.x + this.width > p.x + 2 && this.x < p.x + p.width - 2;
+        if (overlapsX && prevBottom <= p.y + 10 && newBottom >= p.y - 2) {
+          this.y = p.y - this.height;
+          this.vy = 0;
+          landed = true;
+          break;
+        }
+      }
     }
 
     this.onGround = landed;

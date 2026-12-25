@@ -1,5 +1,6 @@
 import { Player } from "./player.js";
 import { TheodoliteSystem } from "./theodolite.js";
+import { Level1 } from "./level1.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -13,10 +14,10 @@ export class Game {
     this.mode = "menu"; // "menu" | "playing"
 
     this.theodoliteSystem = new TheodoliteSystem();
+    this.level = new Level1();
 
     this.particles = this._createParticles(36);
     this.crystals = this._createCrystals();
-    this.groundY = 0;
     this.player = new Player(120, 0);
   }
 
@@ -49,18 +50,25 @@ export class Game {
   setMode(mode) {
     this.mode = mode;
     if (mode === "playing") {
-      this.player.reset(this.width * 0.2, this.groundY - this.player.height);
+      this.level.completed = false;
+      this.player.reset(this.level.spawn.x, this.level.spawn.y);
     }
   }
 
   resize(width, height) {
     this.width = width;
     this.height = height;
-    this.groundY = height * 0.86;
+    this.level.resize(width, height);
+
+    // Position theodolite nodes on the left & right ledges
+    this.theodoliteSystem.nodes[0].nx = 0.33;
+    this.theodoliteSystem.nodes[0].ny = 0.67;
+    this.theodoliteSystem.nodes[1].nx = 0.67;
+    this.theodoliteSystem.nodes[1].ny = 0.67;
     this.theodoliteSystem.resize(width, height);
 
-    if (this.player.y === 0 || this.player.y + this.player.height > this.groundY) {
-      this.player.y = this.groundY - this.player.height;
+    if (this.player.y === 0) {
+      this.player.reset(this.level.spawn.x, this.level.spawn.y);
     }
 
     if (!this.input.pointer.hasMoved) {
@@ -75,7 +83,14 @@ export class Game {
 
     if (this.mode === "playing") {
       const bridge = this.theodoliteSystem.getBridgeSegment();
-      this.player.update(dt, this.input, this.groundY, this.width, bridge);
+      this.player.update(dt, this.input, this.level.platforms, this.width, bridge);
+
+      // Respawn if player falls into the chasm
+      if (this.player.y > this.height + 40) {
+        this.player.reset(this.level.spawn.x, this.level.spawn.y);
+      }
+
+      this.level.checkBeacon(this.player);
     }
 
     for (const p of this.particles) {
@@ -101,6 +116,9 @@ export class Game {
     this._renderGrid(ctx, w, h);
     this._renderCrystals(ctx, w, h);
     this._renderParticles(ctx, w, h);
+    if (this.mode === "playing") {
+      this.level.render(ctx, w, h, this.theodoliteSystem.pulse);
+    }
     this.theodoliteSystem.render(ctx, w, h, this.mode);
 
     if (this.mode === "playing") {
@@ -277,6 +295,24 @@ export class Game {
     ctx.fillStyle = statusColor;
     ctx.font = "700 13px Consolas, monospace";
     ctx.fillText(statusText, w - 20, 32);
+
+    // Tutorial / objective prompt
+    ctx.textAlign = "center";
+    ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
+    if (this.level.completed) {
+      ctx.fillStyle = "#4dffb8";
+      ctx.fillText("SECTOR 01 COMPLETE! Press ESC for Menu.", w * 0.5, 42);
+    } else if (bridgeActive) {
+      ctx.fillStyle = "#a8ecff";
+      ctx.fillText("Bridge Locked! Walk & Jump (A/D + Space) across the chasm to the Beacon.", w * 0.5, 42);
+    } else if (nodeAAligned) {
+      ctx.fillStyle = "#ffd166";
+      ctx.fillText("Step 2: Press TAB or 2 to switch to NODE B, then aim it at NODE A.", w * 0.5, 42);
+    } else {
+      ctx.fillStyle = "#b8d8ff";
+      ctx.fillText("Step 1: Aim NODE A toward NODE B (Mouse or Q/E) to begin the laser bridge.", w * 0.5, 42);
+    }
+
     ctx.restore();
   }
 }
