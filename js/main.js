@@ -18,6 +18,7 @@ const btnCloseInstructions = document.getElementById("btn-close-instructions");
 const btnCloseLevels = document.getElementById("btn-close-levels");
 const btnSector1 = document.getElementById("btn-sector-1");
 const btnSector2 = document.getElementById("btn-sector-2");
+const btnSector3 = document.getElementById("btn-sector-3");
 
 const input = new InputHandler(canvas);
 const game = new Game(canvas, ctx, input);
@@ -72,6 +73,7 @@ function startGame(levelIndex = 0) {
 btnPlay.addEventListener("click", () => startGame(0));
 btnSector1.addEventListener("click", () => startGame(0));
 btnSector2.addEventListener("click", () => startGame(1));
+btnSector3.addEventListener("click", () => startGame(2));
 
 btnLevels.addEventListener("click", () => {
   playClickSound();

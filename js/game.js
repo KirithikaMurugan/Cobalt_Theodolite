@@ -2,6 +2,7 @@ import { Player } from "./player.js";
 import { TheodoliteSystem } from "./theodolite.js";
 import { Level1 } from "./level1.js";
 import { Level2 } from "./level2.js";
+import { Level3 } from "./level3.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -15,7 +16,7 @@ export class Game {
     this.mode = "menu"; // "menu" | "playing"
 
     this.theodoliteSystem = new TheodoliteSystem();
-    this.levels = [new Level1(), new Level2()];
+    this.levels = [new Level1(), new Level2(), new Level3()];
     this.currentLevelIndex = 0;
     this.level = this.levels[0];
 
@@ -99,6 +100,10 @@ export class Game {
     if (this.mode === "playing") {
       const bridges = this.theodoliteSystem.getBridgeSegments();
       this.player.update(dt, this.input, this.level.platforms, this.width, bridges);
+
+      if (this.level.update) {
+        this.level.update(dt, this.player, this.width, this.height);
+      }
 
       // Respawn if player falls into the chasm
       if (this.player.y > this.height + 40) {
