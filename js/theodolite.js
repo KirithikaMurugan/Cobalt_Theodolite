@@ -8,6 +8,12 @@ export class TheodoliteSystem {
     this.pulse = 0;
     this.keyboardRotateSpeed = 1.6; // radians per second
     this._tabWasDown = false;
+    this.alignmentTolerance = 0.075; // ~4.3 degrees
+    this.alignment = {
+      nodeAAligned: false,
+      nodeBAligned: false,
+      bridgeActive: false,
+    };
   }
 
   resize(width, height) {
@@ -27,6 +33,7 @@ export class TheodoliteSystem {
     if (mode === "menu") {
       this.nodes[0].angle += dt * 0.3;
       this.nodes[1].angle -= dt * 0.25;
+      this._updateAlignment();
       return;
     }
 
@@ -56,6 +63,38 @@ export class TheodoliteSystem {
         active.angle = Math.atan2(dy, dx);
       }
     }
+
+    this._updateAlignment();
+  }
+
+  _normalizeAngleDiff(a, b) {
+    let diff = (a - b) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return Math.abs(diff);
+  }
+
+  _updateAlignment() {
+    const [nodeA, nodeB] = this.nodes;
+    const angleAB = Math.atan2(nodeB.y - nodeA.y, nodeB.x - nodeA.x);
+    const angleBA = angleAB + Math.PI;
+
+    const aAligned = this._normalizeAngleDiff(nodeA.angle, angleAB) <= this.alignmentTolerance;
+    const bAligned = this._normalizeAngleDiff(nodeB.angle, angleBA) <= this.alignmentTolerance;
+
+    this.alignment.nodeAAligned = aAligned;
+    this.alignment.nodeBAligned = bAligned;
+    this.alignment.bridgeActive = aAligned && bAligned;
+  }
+
+  getBridgeSegment() {
+    if (!this.alignment.bridgeActive) return null;
+    return {
+      x1: this.nodes[0].x,
+      y1: this.nodes[0].y,
+      x2: this.nodes[1].x,
+      y2: this.nodes[1].y,
+    };
   }
 
   render(ctx, width, height, mode) {
@@ -64,7 +103,9 @@ export class TheodoliteSystem {
     // Survey baseline between Node A and Node B
     ctx.save();
     ctx.setLineDash([6, 6]);
-    ctx.strokeStyle = "rgba(77, 178, 255, 0.28)";
+    ctx.strokeStyle = this.alignment.bridgeActive
+      ? "rgba(77, 255, 184, 0.35)"
+      : "rgba(77, 178, 255, 0.25)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(nodeA.x, nodeA.y);
@@ -72,16 +113,59 @@ export class TheodoliteSystem {
     ctx.stroke();
     ctx.restore();
 
+    if (this.alignment.bridgeActive) {
+      this._renderLaserBridge(ctx, nodeA, nodeB);
+    }
+
     const sightLength = Math.max(width, height) * 0.9;
 
     for (let i = 0; i < this.nodes.length; i++) {
       const node = this.nodes[i];
       const isActive = mode === "playing" && i === this.activeIndex;
-      this._renderNode(ctx, node, isActive, sightLength);
+      const isAligned = i === 0 ? this.alignment.nodeAAligned : this.alignment.nodeBAligned;
+      this._renderNode(ctx, node, isActive, isAligned, sightLength);
     }
   }
 
-  _renderNode(ctx, node, isActive, sightLength) {
+  _renderLaserBridge(ctx, nodeA, nodeB) {
+    ctx.save();
+
+    // Outer cobalt-cyan laser glow
+    ctx.shadowColor = "#3fe8ff";
+    ctx.shadowBlur = 18 + this.pulse * 10;
+    ctx.strokeStyle = "rgba(63, 210, 255, 0.65)";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(nodeA.x, nodeA.y);
+    ctx.lineTo(nodeB.x, nodeB.y);
+    ctx.stroke();
+
+    // Inner bright core
+    ctx.shadowBlur = 6;
+    ctx.strokeStyle = "#e0fbff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(nodeA.x, nodeA.y);
+    ctx.lineTo(nodeB.x, nodeB.y);
+    ctx.stroke();
+
+    // Traveling energy pulses along the bridge
+    const t = (performance.now() * 0.0008) % 1;
+    for (let i = 0; i < 3; i++) {
+      const u = (t + i / 3) % 1;
+      const px = nodeA.x + (nodeB.x - nodeA.x) * u;
+      const py = nodeA.y + (nodeB.y - nodeA.y) * u;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _renderNode(ctx, node, isActive, isAligned, sightLength) {
     const radius = isActive ? 26 : 21;
 
     ctx.save();
@@ -121,7 +205,7 @@ export class TheodoliteSystem {
     ctx.restore();
 
     // Outer cobalt-alloy azimuth ring
-    ctx.strokeStyle = isActive ? "#7ce8ff" : "#2b7fff";
+    ctx.strokeStyle = isAligned ? "#4dffb8" : isActive ? "#7ce8ff" : "#ff7a59";
     ctx.lineWidth = isActive ? 2.5 : 1.8;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);

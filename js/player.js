@@ -27,7 +27,7 @@ export class Player {
     this.onGround = false;
   }
 
-  update(dt, input, groundY, worldWidth) {
+  update(dt, input, groundY, worldWidth, bridge = null) {
     const moveLeft = input.isKeyDown("ArrowLeft") || input.isKeyDown("KeyA");
     const moveRight = input.isKeyDown("ArrowRight") || input.isKeyDown("KeyD");
     const jumpPressed =
@@ -61,6 +61,8 @@ export class Player {
     // Apply gravity
     this.vy += this.gravity * dt;
 
+    const prevBottom = this.y + this.height;
+
     // Integrate position
     this.x += this.vx * dt;
     this.y += this.vy * dt;
@@ -74,14 +76,32 @@ export class Player {
       this.vx = 0;
     }
 
-    // Ground collision
-    if (this.y + this.height >= groundY) {
+    // Ground & laser bridge collision
+    let landed = false;
+
+    if (bridge && this.vy >= 0) {
+      const minX = Math.min(bridge.x1, bridge.x2);
+      const maxX = Math.max(bridge.x1, bridge.x2);
+      const cx = this.x + this.width * 0.5;
+      if (cx >= minX && cx <= maxX) {
+        const t = (cx - bridge.x1) / (bridge.x2 - bridge.x1 || 1);
+        const bridgeY = bridge.y1 + t * (bridge.y2 - bridge.y1);
+        const newBottom = this.y + this.height;
+        if (prevBottom <= bridgeY + 10 && newBottom >= bridgeY - 2) {
+          this.y = bridgeY - this.height;
+          this.vy = 0;
+          landed = true;
+        }
+      }
+    }
+
+    if (!landed && this.y + this.height >= groundY) {
       this.y = groundY - this.height;
       this.vy = 0;
-      this.onGround = true;
-    } else {
-      this.onGround = false;
+      landed = true;
     }
+
+    this.onGround = landed;
   }
 
   render(ctx) {

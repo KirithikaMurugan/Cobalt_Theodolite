@@ -74,7 +74,8 @@ export class Game {
     this.theodoliteSystem.update(dt, this.input, this.mode);
 
     if (this.mode === "playing") {
-      this.player.update(dt, this.input, this.groundY, this.width);
+      const bridge = this.theodoliteSystem.getBridgeSegment();
+      this.player.update(dt, this.input, this.groundY, this.width, bridge);
     }
 
     for (const p of this.particles) {
@@ -258,6 +259,24 @@ export class Game {
     ctx.fillText(`ACTIVE: ${active.label} | AZIMUTH: ${deg.toFixed(1)}°`, 20, 54);
     ctx.fillText("1/2 OR TAB: SWITCH NODE | Q/E OR MOUSE: AIM", 20, 74);
     ctx.fillText("ESC: MENU", 20, 94);
+
+    // Alignment status banner
+    const { nodeAAligned, nodeBAligned, bridgeActive } = this.theodoliteSystem.alignment;
+    let statusText = "MISALIGNED — AIM NODES AT EACH OTHER";
+    let statusColor = "#ff8566";
+    if (bridgeActive) {
+      statusText = "LASER BRIDGE ACTIVE — ALIGNMENT LOCKED";
+      statusColor = "#4dffb8";
+    } else if (nodeAAligned || nodeBAligned) {
+      const missing = nodeAAligned ? "NODE B" : "NODE A";
+      statusText = `PARTIAL ALIGNMENT — ALIGN ${missing}`;
+      statusColor = "#ffd166";
+    }
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = statusColor;
+    ctx.font = "700 13px Consolas, monospace";
+    ctx.fillText(statusText, w - 20, 32);
     ctx.restore();
   }
 }
