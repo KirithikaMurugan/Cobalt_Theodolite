@@ -19,6 +19,8 @@ export class Game {
     this.levels = [new Level1(), new Level2(), new Level3()];
     this.currentLevelIndex = 0;
     this.level = this.levels[0];
+    this.onLevelComplete = null;
+    this._completionNotified = false;
 
     this.particles = this._createParticles(36);
     this.crystals = this._createCrystals();
@@ -55,6 +57,7 @@ export class Game {
     this.currentLevelIndex = index;
     this.level = this.levels[index] || this.levels[0];
     this.level.completed = false;
+    this._completionNotified = false;
 
     if (this.level.getNodeConfigs) {
       this.theodoliteSystem.setNodes(this.level.getNodeConfigs());
@@ -73,6 +76,7 @@ export class Game {
     this.mode = mode;
     if (mode === "playing") {
       this.level.completed = false;
+      this._completionNotified = false;
       this.player.reset(this.level.spawn.x, this.level.spawn.y);
     }
   }
@@ -110,7 +114,13 @@ export class Game {
         this.player.reset(this.level.spawn.x, this.level.spawn.y);
       }
 
-      this.level.checkBeacon(this.player);
+      const completed = this.level.checkBeacon(this.player);
+      if (completed && !this._completionNotified) {
+        this._completionNotified = true;
+        if (this.onLevelComplete) {
+          this.onLevelComplete(this.currentLevelIndex);
+        }
+      }
     }
 
     for (const p of this.particles) {

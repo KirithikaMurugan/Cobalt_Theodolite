@@ -48,10 +48,24 @@
         <p class="modal-note">Mine sectors are being excavated. Sector 1 is ready for calibration.</p>
         <div class="level-grid">
           <button id="btn-sector-1" class="cobalt-btn primary" type="button">Sector 01: Upper Vein</button>
-          <button id="btn-sector-2" class="cobalt-btn primary" type="button">Sector 02: Deep Cavern</button>
-          <button id="btn-sector-3" class="cobalt-btn primary" type="button">Sector 03: Magnetic Core</button>
+          <button id="btn-sector-2" class="cobalt-btn locked" type="button" disabled>Sector 02: Deep Cavern (Locked)</button>
+          <button id="btn-sector-3" class="cobalt-btn locked" type="button" disabled>Sector 03: Magnetic Core (Locked)</button>
         </div>
         <button id="btn-close-levels" class="cobalt-btn" type="button">Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Level Complete Overlay -->
+    <section id="complete-modal" class="menu-overlay hidden" aria-label="Level Complete">
+      <div class="menu-card modal-card">
+        <div class="menu-badge">SURVEY COMPLETE</div>
+        <h2 id="complete-title" class="modal-title">Sector 01 Complete</h2>
+        <p id="complete-subtitle" class="modal-note">Next sector unlocked.</p>
+        <div class="menu-buttons">
+          <button id="btn-next-level" class="cobalt-btn primary" type="button">Next Sector</button>
+          <button id="btn-replay-level" class="cobalt-btn" type="button">Replay Sector</button>
+          <button id="btn-complete-menu" class="cobalt-btn" type="button">Main Menu</button>
+        </div>
       </div>
     </section>
   </main>
