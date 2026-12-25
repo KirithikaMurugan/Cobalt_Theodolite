@@ -193,6 +193,7 @@ export class Game {
     const cy = h * 0.5;
 
     this._renderMineBackdrop(ctx, w, h);
+    this._renderMachinery(ctx, w, h);
     this._renderGrid(ctx, w, h);
     this._renderCrystals(ctx, w, h);
     this._renderParticles(ctx, w, h);
@@ -238,6 +239,64 @@ export class Game {
     ctx.lineTo(0, h * 0.84);
     ctx.closePath();
     ctx.fill();
+  }
+
+  _renderMachinery(ctx, w, h) {
+    const t = this.elapsedTime;
+    ctx.save();
+
+    // Distant cavern support pillars
+    ctx.fillStyle = "rgba(8, 20, 40, 0.55)";
+    const pillarPositions = [0.18, 0.5, 0.82];
+    for (const px of pillarPositions) {
+      ctx.fillRect(w * px - 14, h * 0.08, 28, h * 0.84);
+    }
+
+    // Overhead steel gantry beam
+    ctx.fillStyle = "rgba(16, 38, 72, 0.7)";
+    ctx.fillRect(0, h * 0.12, w, 6);
+
+    // Hanging cobalt lanterns
+    for (const lx of [0.22, 0.5, 0.78]) {
+      const sway = Math.sin(t * 1.4 + lx * 10) * 3;
+      const x = w * lx + sway;
+      const y = h * 0.18;
+
+      ctx.strokeStyle = "rgba(77, 178, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(w * lx, h * 0.12);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(110, 210, 255, 0.75)";
+      ctx.shadowColor = "#3fa9ff";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Rotating background extractor gear (left cavern wall)
+    ctx.save();
+    ctx.translate(w * 0.08, h * 0.42);
+    ctx.rotate(t * 0.35);
+    ctx.strokeStyle = "rgba(45, 115, 210, 0.25)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 22, Math.sin(a) * 22);
+      ctx.lineTo(Math.cos(a) * 33, Math.sin(a) * 33);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.restore();
   }
 
   _renderGrid(ctx, w, h) {
