@@ -57,6 +57,7 @@ export class TheodoliteSystem {
     if (input.isKeyDown("Digit1") && this.nodes.length >= 1) this.activeIndex = 0;
     if (input.isKeyDown("Digit2") && this.nodes.length >= 2) this.activeIndex = 1;
     if (input.isKeyDown("Digit3") && this.nodes.length >= 3) this.activeIndex = 2;
+    if (input.isKeyDown("Digit4") && this.nodes.length >= 4) this.activeIndex = 3;
 
     const tabDown = input.isKeyDown("Tab");
     if (tabDown && !this._tabWasDown) {
