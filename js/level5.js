@@ -1,3 +1,5 @@
+import { SupplySystem } from "./supply.js";
+
 export class Level5 {
   constructor() {
     this.platforms = [];
@@ -7,12 +9,7 @@ export class Level5 {
     this.completed = false;
     this.elapsed = 0;
 
-    // Supply throughput system
-    this.leftSupply = 55;
-    this.rightSupply = 55;
-    this.balance = 0.5;
-    this.totalThroughput = 24;
-    this.drainRate = 12;
+    this.supply = new SupplySystem(24, 12);
 
     // Moving magnetic ore tremors
     this.cycleDuration = 6.5;
@@ -94,9 +91,7 @@ export class Level5 {
   }
 
   _resetLevel(player) {
-    this.leftSupply = 55;
-    this.rightSupply = 55;
-    this.balance = 0.5;
+    this.supply.reset();
     player.reset(this.spawn.x, this.spawn.y);
   }
 
@@ -106,22 +101,7 @@ export class Level5 {
 
     if (this.completed) return;
 
-    if (input) {
-      if (input.isKeyDown("KeyZ") || input.isKeyDown("BracketLeft")) {
-        this.balance = Math.max(0.1, this.balance - 0.65 * dt);
-      }
-      if (input.isKeyDown("KeyX") || input.isKeyDown("BracketRight")) {
-        this.balance = Math.min(0.9, this.balance + 0.65 * dt);
-      }
-    }
-
-    const leftIn = this.totalThroughput * (1 - this.balance);
-    const rightIn = this.totalThroughput * this.balance;
-
-    this.leftSupply = Math.max(0, Math.min(100, this.leftSupply + (leftIn - this.drainRate) * dt));
-    this.rightSupply = Math.max(0, Math.min(100, this.rightSupply + (rightIn - this.drainRate) * dt));
-
-    if (this.leftSupply <= 0 || this.rightSupply <= 0 || this.leftSupply >= 100 || this.rightSupply >= 100) {
+    if (this.supply.update(dt, input)) {
       this._resetLevel(player);
       return;
     }
@@ -168,17 +148,7 @@ export class Level5 {
       ctx.restore();
     }
 
-    // Output Chutes
-    this._renderChute(ctx, width * 0.1, height * 0.28, "CHUTE L", this.leftSupply);
-    this._renderChute(ctx, width * 0.9, height * 0.28, "CHUTE R", this.rightSupply);
-
-    ctx.save();
-    ctx.fillStyle = "rgba(184, 216, 255, 0.85)";
-    ctx.font = "600 12px Consolas, monospace";
-    ctx.textAlign = "center";
-    const leftPct = Math.round((1 - this.balance) * 100);
-    ctx.fillText(`THROUGHPUT SPLIT (Z / X): ${leftPct}% L  |  ${100 - leftPct}% R`, width * 0.5, 72);
-    ctx.restore();
+    this.supply.render(ctx, width, height);
 
     // Moving magnetic ore tremors
     for (const ore of this.ores) {

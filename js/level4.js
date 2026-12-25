@@ -1,3 +1,5 @@
+import { SupplySystem } from "./supply.js";
+
 export class Level4 {
   constructor() {
     this.platforms = [];
@@ -5,13 +7,7 @@ export class Level4 {
     this.spawn = { x: 0, y: 0 };
     this.beacon = { x: 0, y: 0, radius: 22 };
     this.completed = false;
-
-    // Supply throughput system
-    this.leftSupply = 55;
-    this.rightSupply = 55;
-    this.balance = 0.5; // 0 = all left, 1 = all right
-    this.totalThroughput = 22; // units per second
-    this.drainRate = 11; // units per second per chute
+    this.supply = new SupplySystem(22, 11);
   }
 
   resize(width, height) {
@@ -58,26 +54,8 @@ export class Level4 {
   update(dt, player, width, height, input) {
     if (this.completed) return;
 
-    if (input) {
-      if (input.isKeyDown("KeyZ") || input.isKeyDown("BracketLeft")) {
-        this.balance = Math.max(0.1, this.balance - 0.65 * dt);
-      }
-      if (input.isKeyDown("KeyX") || input.isKeyDown("BracketRight")) {
-        this.balance = Math.min(0.9, this.balance + 0.65 * dt);
-      }
-    }
-
-    const leftIn = this.totalThroughput * (1 - this.balance);
-    const rightIn = this.totalThroughput * this.balance;
-
-    this.leftSupply = Math.max(0, Math.min(100, this.leftSupply + (leftIn - this.drainRate) * dt));
-    this.rightSupply = Math.max(0, Math.min(100, this.rightSupply + (rightIn - this.drainRate) * dt));
-
-    // Reset if either chute runs dry or overflows
-    if (this.leftSupply <= 0 || this.rightSupply <= 0 || this.leftSupply >= 100 || this.rightSupply >= 100) {
-      this.leftSupply = 55;
-      this.rightSupply = 55;
-      this.balance = 0.5;
+    if (this.supply.update(dt, input)) {
+      this.supply.reset();
       player.reset(this.spawn.x, this.spawn.y);
     }
   }
@@ -116,19 +94,7 @@ export class Level4 {
       ctx.restore();
     }
 
-    // Render Left & Right Output Chutes
-    this._renderChute(ctx, width * 0.14, height * 0.28, "CHUTE L", this.leftSupply);
-    this._renderChute(ctx, width * 0.86, height * 0.28, "CHUTE R", this.rightSupply);
-
-    // Diverter valve indicator at top-center
-    ctx.save();
-    ctx.fillStyle = "rgba(184, 216, 255, 0.85)";
-    ctx.font = "600 12px Consolas, monospace";
-    ctx.textAlign = "center";
-    const leftPct = Math.round((1 - this.balance) * 100);
-    const rightPct = 100 - leftPct;
-    ctx.fillText(`THROUGHPUT SPLIT (Z / X): ${leftPct}% L  |  ${rightPct}% R`, width * 0.5, 72);
-    ctx.restore();
+    this.supply.render(ctx, width, height);
 
     // Survey Beacon
     ctx.save();
