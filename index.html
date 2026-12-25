@@ -9,6 +9,51 @@
 <body>
   <main id="game-container">
     <canvas id="gameCanvas"></canvas>
+
+    <!-- Main Menu Overlay -->
+    <section id="main-menu" class="menu-overlay" aria-label="Main Menu">
+      <div class="menu-card">
+        <div class="menu-badge">SUBTERRANEAN SURVEY</div>
+        <h1 class="game-title">COBALT<br /><span>THEODOLITE</span></h1>
+        <p class="game-subtitle">Calibrate the optical sightline. Chart the deep cobalt veins.</p>
+
+        <nav class="menu-buttons" aria-label="Primary Navigation">
+          <button id="btn-play" class="cobalt-btn primary" type="button">Play</button>
+          <button id="btn-levels" class="cobalt-btn" type="button">Level Selection</button>
+          <button id="btn-instructions" class="cobalt-btn" type="button">Instructions</button>
+          <button id="btn-sound" class="cobalt-btn sound-btn" type="button" aria-pressed="true">
+            Sound: <span id="sound-state">ON</span>
+          </button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- Instructions Modal -->
+    <section id="instructions-modal" class="menu-overlay hidden" aria-label="Instructions">
+      <div class="menu-card modal-card">
+        <h2 class="modal-title">Instructions</h2>
+        <ul class="instructions-list">
+          <li><strong>Aim Theodolite:</strong> Move your cursor or finger to rotate the optical sightline.</li>
+          <li><strong>Lock Bearing:</strong> Click or tap to fire a survey pulse along the current azimuth.</li>
+          <li><strong>Objective:</strong> Align angles with deep-mine cobalt crystals to map each chamber.</li>
+        </ul>
+        <button id="btn-close-instructions" class="cobalt-btn primary" type="button">Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Level Selection Placeholder Modal -->
+    <section id="levels-modal" class="menu-overlay hidden" aria-label="Level Selection">
+      <div class="menu-card modal-card">
+        <h2 class="modal-title">Level Selection</h2>
+        <p class="modal-note">Mine sectors are being excavated. Sector 1 is ready for calibration.</p>
+        <div class="level-grid">
+          <button id="btn-sector-1" class="cobalt-btn primary" type="button">Sector 01: Upper Vein</button>
+          <button class="cobalt-btn locked" type="button" disabled>Sector 02: Locked</button>
+          <button class="cobalt-btn locked" type="button" disabled>Sector 03: Locked</button>
+        </div>
+        <button id="btn-close-levels" class="cobalt-btn" type="button">Back to Menu</button>
+      </div>
+    </section>
   </main>
 
   <script type="module" src="js/main.js"></script>

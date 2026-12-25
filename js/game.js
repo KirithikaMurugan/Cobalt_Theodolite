@@ -7,13 +7,45 @@ export class Game {
     this.width = 0;
     this.height = 0;
     this.elapsedTime = 0;
+    this.mode = "menu"; // "menu" | "playing"
 
-    // Theodolite optical instrument state
     this.theodolite = {
       angle: 0,
-      targetAngle: 0,
       pulse: 0,
     };
+
+    this.particles = this._createParticles(36);
+    this.crystals = this._createCrystals();
+  }
+
+  _createParticles(count) {
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      list.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1 + Math.random() * 2.2,
+        speedY: 0.012 + Math.random() * 0.025,
+        drift: (Math.random() - 0.5) * 0.015,
+        alpha: 0.25 + Math.random() * 0.55,
+      });
+    }
+    return list;
+  }
+
+  _createCrystals() {
+    return [
+      { x: 0.12, y: 0.82, scale: 1.0, tilt: -0.25 },
+      { x: 0.2, y: 0.88, scale: 0.75, tilt: 0.18 },
+      { x: 0.84, y: 0.8, scale: 1.1, tilt: 0.22 },
+      { x: 0.9, y: 0.87, scale: 0.7, tilt: -0.15 },
+      { x: 0.14, y: 0.18, scale: 0.65, tilt: 2.8 },
+      { x: 0.86, y: 0.16, scale: 0.7, tilt: -2.7 },
+    ];
+  }
+
+  setMode(mode) {
+    this.mode = mode;
   }
 
   resize(width, height) {
@@ -29,14 +61,28 @@ export class Game {
   update(dt) {
     this.elapsedTime += dt;
 
-    const cx = this.width * 0.5;
-    const cy = this.height * 0.5;
-    const dx = this.input.pointer.x - cx;
-    const dy = this.input.pointer.y - cy;
+    if (this.mode === "menu") {
+      this.theodolite.angle += dt * 0.35;
+    } else {
+      const cx = this.width * 0.5;
+      const cy = this.height * 0.5;
+      const dx = this.input.pointer.x - cx;
+      const dy = this.input.pointer.y - cy;
+      this.theodolite.angle = Math.atan2(dy, dx);
+    }
 
-    this.theodolite.targetAngle = Math.atan2(dy, dx);
-    this.theodolite.angle = this.theodolite.targetAngle;
     this.theodolite.pulse = (Math.sin(this.elapsedTime * 2.5) + 1) * 0.5;
+
+    for (const p of this.particles) {
+      p.y -= p.speedY * dt;
+      p.x += p.drift * dt;
+      if (p.y < -0.02) {
+        p.y = 1.02;
+        p.x = Math.random();
+      }
+      if (p.x < 0) p.x = 1;
+      if (p.x > 1) p.x = 0;
+    }
   }
 
   render() {
@@ -46,19 +92,54 @@ export class Game {
     const cx = w * 0.5;
     const cy = h * 0.5;
 
-    // Clear background
-    ctx.fillStyle = "#070e1a";
+    this._renderMineBackdrop(ctx, w, h);
+    this._renderGrid(ctx, w, h);
+    this._renderCrystals(ctx, w, h);
+    this._renderParticles(ctx, w, h);
+    this._renderTheodolite(ctx, cx, cy);
+
+    if (this.mode === "playing") {
+      this._renderHUD(ctx, w, h);
+    }
+  }
+
+  _renderMineBackdrop(ctx, w, h) {
+    const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+    grad.addColorStop(0, "#0d2242");
+    grad.addColorStop(0.55, "#071326");
+    grad.addColorStop(1, "#030711");
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    this._renderGrid(ctx, w, h);
-    this._renderTheodolite(ctx, cx, cy);
-    this._renderHUD(ctx, w, h);
+    // Cavern ceiling & floor silhouettes
+    ctx.fillStyle = "#040a15";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, h * 0.14);
+    ctx.lineTo(w * 0.78, h * 0.08);
+    ctx.lineTo(w * 0.55, h * 0.13);
+    ctx.lineTo(w * 0.28, h * 0.07);
+    ctx.lineTo(0, h * 0.15);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(w, h);
+    ctx.lineTo(w, h * 0.85);
+    ctx.lineTo(w * 0.74, h * 0.91);
+    ctx.lineTo(w * 0.48, h * 0.87);
+    ctx.lineTo(w * 0.22, h * 0.92);
+    ctx.lineTo(0, h * 0.84);
+    ctx.closePath();
+    ctx.fill();
   }
 
   _renderGrid(ctx, w, h) {
     const spacing = 48;
     ctx.save();
-    ctx.strokeStyle = "rgba(45, 115, 210, 0.12)";
+    ctx.strokeStyle = "rgba(45, 130, 235, 0.09)";
     ctx.lineWidth = 1;
 
     ctx.beginPath();
@@ -74,21 +155,64 @@ export class Game {
     ctx.restore();
   }
 
+  _renderCrystals(ctx, w, h) {
+    const glow = 0.65 + this.theodolite.pulse * 0.35;
+    for (const c of this.crystals) {
+      ctx.save();
+      ctx.translate(c.x * w, c.y * h);
+      ctx.rotate(c.tilt);
+      ctx.scale(c.scale, c.scale);
+
+      ctx.shadowColor = "rgba(48, 162, 255, 0.75)";
+      ctx.shadowBlur = 18 * glow;
+
+      ctx.fillStyle = "rgba(38, 136, 255, 0.85)";
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.lineTo(13, -8);
+      ctx.lineTo(9, 18);
+      ctx.lineTo(-9, 18);
+      ctx.lineTo(-13, -8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(155, 224, 255, 0.65)";
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.lineTo(6, -10);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-5, -10);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  _renderParticles(ctx, w, h) {
+    ctx.save();
+    for (const p of this.particles) {
+      ctx.fillStyle = `rgba(110, 198, 255, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _renderTheodolite(ctx, cx, cy) {
     const radius = Math.min(this.width, this.height) * 0.14;
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer cobalt azimuth ring
-    ctx.strokeStyle = "#2b7fff";
+    ctx.strokeStyle = "rgba(43, 127, 255, 0.75)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Inner degree ticks
-    ctx.strokeStyle = "rgba(110, 178, 255, 0.45)";
+    ctx.strokeStyle = "rgba(110, 178, 255, 0.35)";
     ctx.lineWidth = 1;
     for (let i = 0; i < 36; i++) {
       const a = (i * Math.PI * 2) / 36;
@@ -99,7 +223,6 @@ export class Game {
       ctx.stroke();
     }
 
-    // Rotating sightline
     ctx.rotate(this.theodolite.angle);
     ctx.strokeStyle = this.input.pointer.isDown ? "#7ce8ff" : "#3fa9ff";
     ctx.lineWidth = 2;
@@ -108,7 +231,6 @@ export class Game {
     ctx.lineTo(radius * 1.4, 0);
     ctx.stroke();
 
-    // Center lens core
     ctx.fillStyle = `rgba(63, 169, 255, ${0.35 + this.theodolite.pulse * 0.35})`;
     ctx.beginPath();
     ctx.arc(0, 0, 8, 0, Math.PI * 2);
@@ -129,6 +251,7 @@ export class Game {
     ctx.font = "13px Consolas, monospace";
     ctx.fillText(`AZIMUTH: ${deg.toFixed(1)}°`, 20, 54);
     ctx.fillText(`VIEWPORT: ${Math.round(w)} × ${Math.round(h)}`, 20, 74);
+    ctx.fillText("ESC: MENU", 20, 94);
     ctx.restore();
   }
 }
