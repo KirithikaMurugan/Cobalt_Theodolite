@@ -1,3 +1,5 @@
+import { Player } from "./player.js";
+
 export class Game {
   constructor(canvas, ctx, input) {
     this.canvas = canvas;
@@ -16,6 +18,8 @@ export class Game {
 
     this.particles = this._createParticles(36);
     this.crystals = this._createCrystals();
+    this.groundY = 0;
+    this.player = new Player(120, 0);
   }
 
   _createParticles(count) {
@@ -46,11 +50,19 @@ export class Game {
 
   setMode(mode) {
     this.mode = mode;
+    if (mode === "playing") {
+      this.player.reset(this.width * 0.2, this.groundY - this.player.height);
+    }
   }
 
   resize(width, height) {
     this.width = width;
     this.height = height;
+    this.groundY = height * 0.86;
+
+    if (this.player.y === 0 || this.player.y + this.player.height > this.groundY) {
+      this.player.y = this.groundY - this.player.height;
+    }
 
     if (!this.input.pointer.hasMoved) {
       this.input.pointer.x = width * 0.5;
@@ -69,6 +81,8 @@ export class Game {
       const dx = this.input.pointer.x - cx;
       const dy = this.input.pointer.y - cy;
       this.theodolite.angle = Math.atan2(dy, dx);
+
+      this.player.update(dt, this.input, this.groundY, this.width);
     }
 
     this.theodolite.pulse = (Math.sin(this.elapsedTime * 2.5) + 1) * 0.5;
@@ -99,6 +113,7 @@ export class Game {
     this._renderTheodolite(ctx, cx, cy);
 
     if (this.mode === "playing") {
+      this.player.render(ctx);
       this._renderHUD(ctx, w, h);
     }
   }
