@@ -37,6 +37,7 @@ export class TheodoliteSystem {
       node.x = node.nx * width;
       node.y = node.ny * height;
     }
+    this._updateAlignment();
   }
 
   get activeNode() {

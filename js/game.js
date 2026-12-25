@@ -88,6 +88,8 @@ export class Game {
     this.currentLevelIndex = index;
     this.level = this.levels[index] || this.levels[0];
     this.level.completed = false;
+    if (this.level.supply) this.level.supply.reset();
+    if (typeof this.level.elapsed === "number") this.level.elapsed = 0;
     this._completionNotified = false;
     this._wasBridgeActive = false;
 
@@ -108,6 +110,7 @@ export class Game {
     this.mode = mode;
     if (mode === "playing") {
       this.level.completed = false;
+      if (this.level.supply) this.level.supply.reset();
       this._completionNotified = false;
       this.player.reset(this.level.spawn.x, this.level.spawn.y);
     }
