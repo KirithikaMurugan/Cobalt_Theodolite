@@ -223,6 +223,9 @@ window.addEventListener("keydown", (e) => {
     game.setMode("menu");
     showScreen("menu");
   }
+  if (e.code === "KeyR" && (game.mode === "playing" || game.mode === "failed")) {
+    startGame(game.currentLevelIndex);
+  }
 });
 
 function handleResize() {
