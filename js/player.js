@@ -17,6 +17,8 @@ export class Player {
 
     this.onGround = false;
     this.facing = 1; // 1 = right, -1 = left
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
   }
 
   reset(x, y) {
@@ -25,6 +27,8 @@ export class Player {
     this.vx = 0;
     this.vy = 0;
     this.onGround = false;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
   }
 
   update(dt, input, platforms, worldWidth, bridges = []) {
@@ -52,10 +56,24 @@ export class Player {
       }
     }
 
-    // Jump when grounded
-    if (jumpPressed && this.onGround) {
+    // Coyote time & jump buffering for responsive platforming
+    if (this.onGround) {
+      this.coyoteTimer = 0.1;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    }
+
+    if (jumpPressed) {
+      this.jumpBufferTimer = 0.1;
+    } else {
+      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    }
+
+    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.vy = this.jumpForce;
       this.onGround = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
     }
 
     // Apply gravity

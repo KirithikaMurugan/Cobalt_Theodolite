@@ -14,11 +14,19 @@ export class InputHandler {
 
   _bindEvents() {
     window.addEventListener("keydown", (e) => {
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code)) {
+        e.preventDefault();
+      }
       this.keys.add(e.code);
     });
 
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
+    });
+
+    window.addEventListener("blur", () => {
+      this.keys.clear();
+      this.pointer.isDown = false;
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
