@@ -20,6 +20,7 @@ const btnCloseLevels = document.getElementById("btn-close-levels");
 const btnSector1 = document.getElementById("btn-sector-1");
 const btnSector2 = document.getElementById("btn-sector-2");
 const btnSector3 = document.getElementById("btn-sector-3");
+const btnSector4 = document.getElementById("btn-sector-4");
 
 const completeTitle = document.getElementById("complete-title");
 const completeSubtitle = document.getElementById("complete-subtitle");
@@ -35,6 +36,7 @@ const SECTOR_NAMES = [
   "Sector 01: Upper Vein",
   "Sector 02: Deep Cavern",
   "Sector 03: Magnetic Core",
+  "Sector 04: Twin Chutes",
 ];
 
 function loadProgress() {
@@ -43,7 +45,7 @@ function loadProgress() {
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
-        highestUnlocked: Math.max(0, Math.min(2, Number(parsed.highestUnlocked) || 0)),
+        highestUnlocked: Math.max(0, Math.min(3, Number(parsed.highestUnlocked) || 0)),
         completed: Array.isArray(parsed.completed) ? parsed.completed : [],
       };
     }
@@ -62,7 +64,7 @@ function saveProgress() {
 }
 
 const progress = loadProgress();
-const sectorButtons = [btnSector1, btnSector2, btnSector3];
+const sectorButtons = [btnSector1, btnSector2, btnSector3, btnSector4];
 
 function updateLevelButtons() {
   sectorButtons.forEach((btn, idx) => {
@@ -161,6 +163,7 @@ btnPlay.addEventListener("click", () => startGame(progress.highestUnlocked));
 btnSector1.addEventListener("click", () => startGame(0));
 btnSector2.addEventListener("click", () => startGame(1));
 btnSector3.addEventListener("click", () => startGame(2));
+btnSector4.addEventListener("click", () => startGame(3));
 
 btnNextLevel.addEventListener("click", () => {
   const nextIdx = game.currentLevelIndex + 1;
