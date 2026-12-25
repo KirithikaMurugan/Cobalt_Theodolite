@@ -27,7 +27,7 @@ export class Player {
     this.onGround = false;
   }
 
-  update(dt, input, platforms, worldWidth, bridge = null) {
+  update(dt, input, platforms, worldWidth, bridges = []) {
     const moveLeft = input.isKeyDown("ArrowLeft") || input.isKeyDown("KeyA");
     const moveRight = input.isKeyDown("ArrowRight") || input.isKeyDown("KeyD");
     const jumpPressed =
@@ -79,18 +79,21 @@ export class Player {
     // Platform & laser bridge collision
     let landed = false;
 
-    if (bridge && this.vy >= 0) {
-      const minX = Math.min(bridge.x1, bridge.x2);
-      const maxX = Math.max(bridge.x1, bridge.x2);
+    if (bridges.length > 0 && this.vy >= 0) {
       const cx = this.x + this.width * 0.5;
-      if (cx >= minX && cx <= maxX) {
-        const t = (cx - bridge.x1) / (bridge.x2 - bridge.x1 || 1);
-        const bridgeY = bridge.y1 + t * (bridge.y2 - bridge.y1);
-        const newBottom = this.y + this.height;
-        if (prevBottom <= bridgeY + 10 && newBottom >= bridgeY - 2) {
-          this.y = bridgeY - this.height;
-          this.vy = 0;
-          landed = true;
+      const newBottom = this.y + this.height;
+      for (const bridge of bridges) {
+        const minX = Math.min(bridge.x1, bridge.x2);
+        const maxX = Math.max(bridge.x1, bridge.x2);
+        if (cx >= minX && cx <= maxX) {
+          const t = (cx - bridge.x1) / (bridge.x2 - bridge.x1 || 1);
+          const bridgeY = bridge.y1 + t * (bridge.y2 - bridge.y1);
+          if (prevBottom <= bridgeY + 10 && newBottom >= bridgeY - 2) {
+            this.y = bridgeY - this.height;
+            this.vy = 0;
+            landed = true;
+            break;
+          }
         }
       }
     }

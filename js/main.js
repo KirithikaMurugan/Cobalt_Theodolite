@@ -17,6 +17,7 @@ const soundStateLabel = document.getElementById("sound-state");
 const btnCloseInstructions = document.getElementById("btn-close-instructions");
 const btnCloseLevels = document.getElementById("btn-close-levels");
 const btnSector1 = document.getElementById("btn-sector-1");
+const btnSector2 = document.getElementById("btn-sector-2");
 
 const input = new InputHandler(canvas);
 const game = new Game(canvas, ctx, input);
@@ -61,14 +62,16 @@ function showScreen(screen) {
   if (screen === "levels") levelsModal.classList.remove("hidden");
 }
 
-function startGame() {
+function startGame(levelIndex = 0) {
   playClickSound();
   showScreen("none");
+  game.setLevel(levelIndex);
   game.setMode("playing");
 }
 
-btnPlay.addEventListener("click", startGame);
-btnSector1.addEventListener("click", startGame);
+btnPlay.addEventListener("click", () => startGame(0));
+btnSector1.addEventListener("click", () => startGame(0));
+btnSector2.addEventListener("click", () => startGame(1));
 
 btnLevels.addEventListener("click", () => {
   playClickSound();

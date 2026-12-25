@@ -9,11 +9,27 @@ export class TheodoliteSystem {
     this.keyboardRotateSpeed = 1.6; // radians per second
     this._tabWasDown = false;
     this.alignmentTolerance = 0.075; // ~4.3 degrees
+    this.pairs = [];
     this.alignment = {
       nodeAAligned: false,
       nodeBAligned: false,
       bridgeActive: false,
+      activeBridges: 0,
     };
+  }
+
+  setNodes(configs) {
+    this.nodes = configs.map((c) => ({
+      id: c.id,
+      label: c.label,
+      nx: c.nx,
+      ny: c.ny,
+      x: 0,
+      y: 0,
+      angle: c.angle ?? 0,
+      aligned: false,
+    }));
+    this.activeIndex = 0;
   }
 
   resize(width, height) {
@@ -37,9 +53,10 @@ export class TheodoliteSystem {
       return;
     }
 
-    // Switch active node with 1, 2, or Tab
-    if (input.isKeyDown("Digit1")) this.activeIndex = 0;
-    if (input.isKeyDown("Digit2")) this.activeIndex = 1;
+    // Switch active node with 1, 2, 3, or Tab
+    if (input.isKeyDown("Digit1") && this.nodes.length >= 1) this.activeIndex = 0;
+    if (input.isKeyDown("Digit2") && this.nodes.length >= 2) this.activeIndex = 1;
+    if (input.isKeyDown("Digit3") && this.nodes.length >= 3) this.activeIndex = 2;
 
     const tabDown = input.isKeyDown("Tab");
     if (tabDown && !this._tabWasDown) {
@@ -75,46 +92,57 @@ export class TheodoliteSystem {
   }
 
   _updateAlignment() {
-    const [nodeA, nodeB] = this.nodes;
-    const angleAB = Math.atan2(nodeB.y - nodeA.y, nodeB.x - nodeA.x);
-    const angleBA = angleAB + Math.PI;
+    for (const n of this.nodes) n.aligned = false;
+    this.pairs = [];
+    let activeBridges = 0;
 
-    const aAligned = this._normalizeAngleDiff(nodeA.angle, angleAB) <= this.alignmentTolerance;
-    const bAligned = this._normalizeAngleDiff(nodeB.angle, angleBA) <= this.alignmentTolerance;
+    for (let i = 0; i < this.nodes.length - 1; i++) {
+      const n1 = this.nodes[i];
+      const n2 = this.nodes[i + 1];
+      const angle12 = Math.atan2(n2.y - n1.y, n2.x - n1.x);
+      const angle21 = angle12 + Math.PI;
 
-    this.alignment.nodeAAligned = aAligned;
-    this.alignment.nodeBAligned = bAligned;
-    this.alignment.bridgeActive = aAligned && bAligned;
+      const a1 = this._normalizeAngleDiff(n1.angle, angle12) <= this.alignmentTolerance;
+      const a2 = this._normalizeAngleDiff(n2.angle, angle21) <= this.alignmentTolerance;
+
+      if (a1) n1.aligned = true;
+      if (a2) n2.aligned = true;
+
+      const active = a1 && a2;
+      if (active) activeBridges++;
+      this.pairs.push({ n1, n2, active });
+    }
+
+    this.alignment.nodeAAligned = this.nodes[0]?.aligned ?? false;
+    this.alignment.nodeBAligned = this.nodes[1]?.aligned ?? false;
+    this.alignment.bridgeActive = activeBridges > 0 && activeBridges === this.pairs.length;
+    this.alignment.activeBridges = activeBridges;
   }
 
-  getBridgeSegment() {
-    if (!this.alignment.bridgeActive) return null;
-    return {
-      x1: this.nodes[0].x,
-      y1: this.nodes[0].y,
-      x2: this.nodes[1].x,
-      y2: this.nodes[1].y,
-    };
+  getBridgeSegments() {
+    return this.pairs
+      .filter((p) => p.active)
+      .map((p) => ({ x1: p.n1.x, y1: p.n1.y, x2: p.n2.x, y2: p.n2.y }));
   }
 
   render(ctx, width, height, mode) {
-    const [nodeA, nodeB] = this.nodes;
+    // Survey baselines & active laser bridges
+    for (const pair of this.pairs) {
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = pair.active
+        ? "rgba(77, 255, 184, 0.35)"
+        : "rgba(77, 178, 255, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pair.n1.x, pair.n1.y);
+      ctx.lineTo(pair.n2.x, pair.n2.y);
+      ctx.stroke();
+      ctx.restore();
 
-    // Survey baseline between Node A and Node B
-    ctx.save();
-    ctx.setLineDash([6, 6]);
-    ctx.strokeStyle = this.alignment.bridgeActive
-      ? "rgba(77, 255, 184, 0.35)"
-      : "rgba(77, 178, 255, 0.25)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(nodeA.x, nodeA.y);
-    ctx.lineTo(nodeB.x, nodeB.y);
-    ctx.stroke();
-    ctx.restore();
-
-    if (this.alignment.bridgeActive) {
-      this._renderLaserBridge(ctx, nodeA, nodeB);
+      if (pair.active) {
+        this._renderLaserBridge(ctx, pair.n1, pair.n2);
+      }
     }
 
     const sightLength = Math.max(width, height) * 0.9;
@@ -122,8 +150,7 @@ export class TheodoliteSystem {
     for (let i = 0; i < this.nodes.length; i++) {
       const node = this.nodes[i];
       const isActive = mode === "playing" && i === this.activeIndex;
-      const isAligned = i === 0 ? this.alignment.nodeAAligned : this.alignment.nodeBAligned;
-      this._renderNode(ctx, node, isActive, isAligned, sightLength);
+      this._renderNode(ctx, node, isActive, node.aligned, sightLength);
     }
   }
 

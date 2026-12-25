@@ -1,6 +1,7 @@
 import { Player } from "./player.js";
 import { TheodoliteSystem } from "./theodolite.js";
 import { Level1 } from "./level1.js";
+import { Level2 } from "./level2.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -14,7 +15,9 @@ export class Game {
     this.mode = "menu"; // "menu" | "playing"
 
     this.theodoliteSystem = new TheodoliteSystem();
-    this.level = new Level1();
+    this.levels = [new Level1(), new Level2()];
+    this.currentLevelIndex = 0;
+    this.level = this.levels[0];
 
     this.particles = this._createParticles(36);
     this.crystals = this._createCrystals();
@@ -47,6 +50,24 @@ export class Game {
     ];
   }
 
+  setLevel(index) {
+    this.currentLevelIndex = index;
+    this.level = this.levels[index] || this.levels[0];
+    this.level.completed = false;
+
+    if (this.level.getNodeConfigs) {
+      this.theodoliteSystem.setNodes(this.level.getNodeConfigs());
+    } else {
+      this.theodoliteSystem.setNodes([
+        { id: "A", label: "NODE A", nx: 0.33, ny: 0.67, angle: -0.35 },
+        { id: "B", label: "NODE B", nx: 0.67, ny: 0.67, angle: Math.PI + 0.35 },
+      ]);
+    }
+
+    this.resize(this.width, this.height);
+    this.player.reset(this.level.spawn.x, this.level.spawn.y);
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode === "playing") {
@@ -59,12 +80,6 @@ export class Game {
     this.width = width;
     this.height = height;
     this.level.resize(width, height);
-
-    // Position theodolite nodes on the left & right ledges
-    this.theodoliteSystem.nodes[0].nx = 0.33;
-    this.theodoliteSystem.nodes[0].ny = 0.67;
-    this.theodoliteSystem.nodes[1].nx = 0.67;
-    this.theodoliteSystem.nodes[1].ny = 0.67;
     this.theodoliteSystem.resize(width, height);
 
     if (this.player.y === 0) {
@@ -82,8 +97,8 @@ export class Game {
     this.theodoliteSystem.update(dt, this.input, this.mode);
 
     if (this.mode === "playing") {
-      const bridge = this.theodoliteSystem.getBridgeSegment();
-      this.player.update(dt, this.input, this.level.platforms, this.width, bridge);
+      const bridges = this.theodoliteSystem.getBridgeSegments();
+      this.player.update(dt, this.input, this.level.platforms, this.width, bridges);
 
       // Respawn if player falls into the chasm
       if (this.player.y > this.height + 40) {
@@ -301,7 +316,7 @@ export class Game {
     ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
     if (this.level.completed) {
       ctx.fillStyle = "#4dffb8";
-      ctx.fillText("SECTOR 01 COMPLETE! Press ESC for Menu.", w * 0.5, 42);
+      ctx.fillText(`SECTOR 0${this.currentLevelIndex + 1} COMPLETE! Press ESC for Menu.`, w * 0.5, 42);
     } else if (bridgeActive) {
       ctx.fillStyle = "#a8ecff";
       ctx.fillText("Bridge Locked! Walk & Jump (A/D + Space) across the chasm to the Beacon.", w * 0.5, 42);
