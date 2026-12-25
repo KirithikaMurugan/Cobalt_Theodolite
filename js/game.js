@@ -19,10 +19,21 @@ export class Game {
 
     this.theodoliteSystem = new TheodoliteSystem();
     this.levels = [new Level1(), new Level2(), new Level3(), new Level4(), new Level5()];
+    this.levelNames = [
+      "SECTOR 01: UPPER VEIN",
+      "SECTOR 02: DEEP CAVERN",
+      "SECTOR 03: MAGNETIC CORE",
+      "SECTOR 04: TWIN CHUTES",
+      "SECTOR 05: COBALT NEXUS",
+    ];
     this.currentLevelIndex = 0;
     this.level = this.levels[0];
     this.onLevelComplete = null;
     this._completionNotified = false;
+
+    this.score = 0;
+    this._wasBridgeActive = false;
+    this.feedback = { text: "", color: "#4dffb8", timer: 0 };
 
     this.particles = this._createParticles(36);
     this.crystals = this._createCrystals();
@@ -55,11 +66,18 @@ export class Game {
     ];
   }
 
+  triggerFeedback(text, color = "#4dffb8", duration = 1.6) {
+    this.feedback.text = text;
+    this.feedback.color = color;
+    this.feedback.timer = duration;
+  }
+
   setLevel(index) {
     this.currentLevelIndex = index;
     this.level = this.levels[index] || this.levels[0];
     this.level.completed = false;
     this._completionNotified = false;
+    this._wasBridgeActive = false;
 
     if (this.level.getNodeConfigs) {
       this.theodoliteSystem.setNodes(this.level.getNodeConfigs());
@@ -103,9 +121,21 @@ export class Game {
     this.elapsedTime += dt;
     this.theodoliteSystem.update(dt, this.input, this.mode);
 
+    if (this.feedback.timer > 0) {
+      this.feedback.timer = Math.max(0, this.feedback.timer - dt);
+    }
+
     if (this.mode === "playing") {
       const bridges = this.theodoliteSystem.getBridgeSegments();
       this.player.update(dt, this.input, this.level.platforms, this.width, bridges);
+
+      // Bridge lock visual feedback & score
+      const bridgeActive = this.theodoliteSystem.alignment.bridgeActive;
+      if (bridgeActive && !this._wasBridgeActive) {
+        this.score += 100;
+        this.triggerFeedback("+100 LASER BRIDGE LOCKED!", "#4dffb8");
+      }
+      this._wasBridgeActive = bridgeActive;
 
       if (this.level.update) {
         this.level.update(dt, this.player, this.width, this.height, this.input);
@@ -113,12 +143,16 @@ export class Game {
 
       // Respawn if player falls into the chasm
       if (this.player.y > this.height + 40) {
+        this.score = Math.max(0, this.score - 25);
+        this.triggerFeedback("-25 FELL INTO CHASM", "#ff6b6b");
         this.player.reset(this.level.spawn.x, this.level.spawn.y);
       }
 
       const completed = this.level.checkBeacon(this.player);
       if (completed && !this._completionNotified) {
         this._completionNotified = true;
+        this.score += 250;
+        this.triggerFeedback("+250 SECTOR COMPLETE!", "#4dffb8", 2.0);
         if (this.onLevelComplete) {
           this.onLevelComplete(this.currentLevelIndex);
         }
@@ -298,51 +332,60 @@ export class Game {
   _renderHUD(ctx, w, h) {
     const active = this.theodoliteSystem.activeNode;
     const deg = (((active.angle * 180) / Math.PI) % 360 + 360) % 360;
+    const levelName = this.levelNames[this.currentLevelIndex] || "SECTOR";
+    const totalBridges = this.theodoliteSystem.pairs.length;
+    const activeBridges = this.theodoliteSystem.alignment.activeBridges;
 
     ctx.save();
-    ctx.fillStyle = "#b8d8ff";
-    ctx.font = "600 16px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("COBALT THEODOLITE", 20, 32);
+    // Top-left: Level, Score, Progress, Alignment Angle
+    ctx.fillStyle = "#eaf4ff";
+    ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(levelName, 20, 28);
 
-    ctx.fillStyle = "rgba(184, 216, 255, 0.78)";
-    ctx.font = "13px Consolas, monospace";
-    ctx.fillText(`ACTIVE: ${active.label} | AZIMUTH: ${deg.toFixed(1)}°`, 20, 54);
-    ctx.fillText("1/2 OR TAB: SWITCH NODE | Q/E OR MOUSE: AIM", 20, 74);
-    ctx.fillText("ESC: MENU", 20, 94);
+    ctx.fillStyle = "rgba(184, 216, 255, 0.85)";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText(`SCORE: ${this.score}  |  BRIDGES: ${activeBridges}/${totalBridges}`, 20, 48);
+    ctx.fillText(`ACTIVE: ${active.label}  |  AZIMUTH: ${deg.toFixed(1)}°`, 20, 66);
+    ctx.fillText("1-4/TAB: NODE | Q/E OR MOUSE: AIM | ESC: MENU", 20, 84);
 
-    // Alignment status banner
+    // Top-right: Alignment status
     const { nodeAAligned, nodeBAligned, bridgeActive } = this.theodoliteSystem.alignment;
     let statusText = "MISALIGNED — AIM NODES AT EACH OTHER";
     let statusColor = "#ff8566";
     if (bridgeActive) {
       statusText = "LASER BRIDGE ACTIVE — ALIGNMENT LOCKED";
       statusColor = "#4dffb8";
-    } else if (nodeAAligned || nodeBAligned) {
-      const missing = nodeAAligned ? "NODE B" : "NODE A";
-      statusText = `PARTIAL ALIGNMENT — ALIGN ${missing}`;
+    } else if (activeBridges > 0 || nodeAAligned || nodeBAligned) {
+      statusText = `PARTIAL ALIGNMENT (${activeBridges}/${totalBridges} BRIDGES)`;
       statusColor = "#ffd166";
     }
 
     ctx.textAlign = "right";
     ctx.fillStyle = statusColor;
     ctx.font = "700 13px Consolas, monospace";
-    ctx.fillText(statusText, w - 20, 32);
+    ctx.fillText(statusText, w - 20, 28);
 
-    // Tutorial / objective prompt
+    // Top-center: Objective
     ctx.textAlign = "center";
-    ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
     if (this.level.completed) {
       ctx.fillStyle = "#4dffb8";
-      ctx.fillText(`SECTOR 0${this.currentLevelIndex + 1} COMPLETE! Press ESC for Menu.`, w * 0.5, 42);
+      ctx.fillText("OBJECTIVE COMPLETE! Proceed to next sector.", w * 0.5, 28);
     } else if (bridgeActive) {
       ctx.fillStyle = "#a8ecff";
-      ctx.fillText("Bridge Locked! Walk & Jump (A/D + Space) across the chasm to the Beacon.", w * 0.5, 42);
-    } else if (nodeAAligned) {
-      ctx.fillStyle = "#ffd166";
-      ctx.fillText("Step 2: Press TAB or 2 to switch to NODE B, then aim it at NODE A.", w * 0.5, 42);
+      ctx.fillText("OBJECTIVE: Cross the laser bridges to reach the BEACON.", w * 0.5, 28);
     } else {
       ctx.fillStyle = "#b8d8ff";
-      ctx.fillText("Step 1: Aim NODE A toward NODE B (Mouse or Q/E) to begin the laser bridge.", w * 0.5, 42);
+      ctx.fillText("OBJECTIVE: Align all theodolite nodes to form laser bridges.", w * 0.5, 28);
+    }
+
+    // Visual feedback toast
+    if (this.feedback.timer > 0) {
+      const alpha = Math.min(1, this.feedback.timer);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = this.feedback.color;
+      ctx.font = "700 16px Consolas, monospace";
+      ctx.fillText(this.feedback.text, w * 0.5, h * 0.2);
     }
 
     ctx.restore();
