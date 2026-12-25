@@ -30,6 +30,7 @@ export class Game {
     this.level = this.levels[0];
     this.onLevelComplete = null;
     this.onLevelFail = null;
+    this.onLaserLock = null;
     this._completionNotified = false;
 
     this.score = 0;
@@ -145,6 +146,7 @@ export class Game {
       if (bridgeActive && !this._wasBridgeActive) {
         this.score += 100;
         this.triggerFeedback("+100 LASER BRIDGE LOCKED!", "#4dffb8");
+        if (this.onLaserLock) this.onLaserLock();
       }
       this._wasBridgeActive = bridgeActive;
 

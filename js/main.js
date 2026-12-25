@@ -1,5 +1,6 @@
 import { InputHandler } from "./input.js";
 import { Game } from "./game.js";
+import { AudioManager } from "./audio.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -35,6 +36,7 @@ const btnCompleteMenu = document.getElementById("btn-complete-menu");
 
 const input = new InputHandler(canvas);
 const game = new Game(canvas, ctx, input);
+const audio = new AudioManager();
 
 const STORAGE_KEY = "cobalt_theodolite_progress";
 const SECTOR_NAMES = [
@@ -92,34 +94,8 @@ function updateLevelButtons() {
 
 updateLevelButtons();
 
-let soundEnabled = true;
-let audioCtx = null;
-
 function playClickSound() {
-  if (!soundEnabled) return;
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return;
-
-  if (!audioCtx) {
-    audioCtx = new AudioContextClass();
-  }
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume();
-  }
-
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(780, audioCtx.currentTime + 0.06);
-
-  gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + 0.08);
+  audio.playClick();
 }
 
 function showScreen(screen) {
@@ -142,12 +118,18 @@ function showScreen(screen) {
 function startGame(levelIndex = 0) {
   if (levelIndex > progress.highestUnlocked) return;
   playClickSound();
+  audio.startMusic();
   showScreen("none");
   game.setLevel(levelIndex);
   game.setMode("playing");
 }
 
+game.onLaserLock = () => {
+  audio.playLaserLock();
+};
+
 game.onLevelComplete = (levelIndex) => {
+  audio.playVictory();
   if (!progress.completed.includes(levelIndex)) {
     progress.completed.push(levelIndex);
   }
@@ -168,6 +150,8 @@ game.onLevelComplete = (levelIndex) => {
 };
 
 game.onLevelFail = (reason) => {
+  audio.playCollision();
+  audio.playFailure();
   failReasonText.textContent = reason || "The survey operation was disrupted.";
   showScreen("fail");
 };
@@ -227,10 +211,11 @@ btnCloseInstructions.addEventListener("click", () => {
 });
 
 btnSound.addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
-  btnSound.setAttribute("aria-pressed", String(soundEnabled));
-  soundStateLabel.textContent = soundEnabled ? "ON" : "OFF";
-  if (soundEnabled) playClickSound();
+  const next = !audio.enabled;
+  audio.setEnabled(next);
+  btnSound.setAttribute("aria-pressed", String(next));
+  soundStateLabel.textContent = next ? "ON" : "OFF";
+  if (next) playClickSound();
 });
 
 window.addEventListener("keydown", (e) => {
