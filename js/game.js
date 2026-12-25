@@ -1,4 +1,5 @@
 import { Player } from "./player.js";
+import { TheodoliteSystem } from "./theodolite.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -11,10 +12,7 @@ export class Game {
     this.elapsedTime = 0;
     this.mode = "menu"; // "menu" | "playing"
 
-    this.theodolite = {
-      angle: 0,
-      pulse: 0,
-    };
+    this.theodoliteSystem = new TheodoliteSystem();
 
     this.particles = this._createParticles(36);
     this.crystals = this._createCrystals();
@@ -59,6 +57,7 @@ export class Game {
     this.width = width;
     this.height = height;
     this.groundY = height * 0.86;
+    this.theodoliteSystem.resize(width, height);
 
     if (this.player.y === 0 || this.player.y + this.player.height > this.groundY) {
       this.player.y = this.groundY - this.player.height;
@@ -72,20 +71,11 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
+    this.theodoliteSystem.update(dt, this.input, this.mode);
 
-    if (this.mode === "menu") {
-      this.theodolite.angle += dt * 0.35;
-    } else {
-      const cx = this.width * 0.5;
-      const cy = this.height * 0.5;
-      const dx = this.input.pointer.x - cx;
-      const dy = this.input.pointer.y - cy;
-      this.theodolite.angle = Math.atan2(dy, dx);
-
+    if (this.mode === "playing") {
       this.player.update(dt, this.input, this.groundY, this.width);
     }
-
-    this.theodolite.pulse = (Math.sin(this.elapsedTime * 2.5) + 1) * 0.5;
 
     for (const p of this.particles) {
       p.y -= p.speedY * dt;
@@ -110,7 +100,7 @@ export class Game {
     this._renderGrid(ctx, w, h);
     this._renderCrystals(ctx, w, h);
     this._renderParticles(ctx, w, h);
-    this._renderTheodolite(ctx, cx, cy);
+    this.theodoliteSystem.render(ctx, w, h, this.mode);
 
     if (this.mode === "playing") {
       this.player.render(ctx);
@@ -171,7 +161,7 @@ export class Game {
   }
 
   _renderCrystals(ctx, w, h) {
-    const glow = 0.65 + this.theodolite.pulse * 0.35;
+    const glow = 0.65 + this.theodoliteSystem.pulse * 0.35;
     for (const c of this.crystals) {
       ctx.save();
       ctx.translate(c.x * w, c.y * h);
@@ -255,17 +245,18 @@ export class Game {
   }
 
   _renderHUD(ctx, w, h) {
-    const deg = (((this.theodolite.angle * 180) / Math.PI) + 360) % 360;
+    const active = this.theodoliteSystem.activeNode;
+    const deg = (((active.angle * 180) / Math.PI) % 360 + 360) % 360;
 
     ctx.save();
     ctx.fillStyle = "#b8d8ff";
     ctx.font = "600 16px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText("COBALT THEODOLITE", 20, 32);
 
-    ctx.fillStyle = "rgba(184, 216, 255, 0.72)";
+    ctx.fillStyle = "rgba(184, 216, 255, 0.78)";
     ctx.font = "13px Consolas, monospace";
-    ctx.fillText(`AZIMUTH: ${deg.toFixed(1)}°`, 20, 54);
-    ctx.fillText(`VIEWPORT: ${Math.round(w)} × ${Math.round(h)}`, 20, 74);
+    ctx.fillText(`ACTIVE: ${active.label} | AZIMUTH: ${deg.toFixed(1)}°`, 20, 54);
+    ctx.fillText("1/2 OR TAB: SWITCH NODE | Q/E OR MOUSE: AIM", 20, 74);
     ctx.fillText("ESC: MENU", 20, 94);
     ctx.restore();
   }
