@@ -7,9 +7,11 @@ export class Level3 {
     this.completed = false;
     this.elapsed = 0;
 
+    // Each ore cycles: 3.0s patrol -> 1.5s tremor warning -> 2.0s active tremor
+    this.cycleDuration = 6.5;
     this.ores = [
-      { nx: 0.35, ny: 0.54, ampX: 0.04, ampY: 0.14, speed: 1.8, phase: 0, r: 16, x: 0, y: 0 },
-      { nx: 0.68, ny: 0.48, ampX: 0.06, ampY: 0.11, speed: 2.2, phase: 1.7, r: 18, x: 0, y: 0 },
+      { nx: 0.35, ny: 0.54, ampX: 0.045, ampY: 0.14, speed: 1.7, phase: 0, baseR: 16, r: 16, x: 0, y: 0, state: "patrol" },
+      { nx: 0.68, ny: 0.48, ampX: 0.06, ampY: 0.11, speed: 2.1, phase: 2.2, baseR: 18, r: 18, x: 0, y: 0, state: "patrol" },
     ];
   }
 
@@ -58,9 +60,31 @@ export class Level3 {
 
   _updateOrePositions(width, height) {
     for (const ore of this.ores) {
-      ore.x = (ore.nx + Math.cos(this.elapsed * ore.speed + ore.phase) * ore.ampX) * width;
-      ore.y = (ore.ny + Math.sin(this.elapsed * ore.speed + ore.phase) * ore.ampY) * height;
+      const cycleTime = (this.elapsed + ore.phase) % this.cycleDuration;
+      if (cycleTime < 3.0) {
+        ore.state = "patrol";
+        ore.r = ore.baseR;
+      } else if (cycleTime < 4.5) {
+        ore.state = "warning";
+        ore.r = ore.baseR;
+      } else {
+        ore.state = "tremor";
+        ore.r = ore.baseR + 7;
+      }
+
+      const jitter = ore.state === "warning" ? Math.sin(this.elapsed * 42) * 2.5 : 0;
+      const t = this.elapsed * ore.speed + ore.phase;
+      ore.x = (ore.nx + Math.cos(t) * ore.ampX) * width + jitter;
+      ore.y = (ore.ny + Math.sin(t * 1.3) * ore.ampY) * height;
     }
+  }
+
+  _circleIntersectsRect(cx, cy, cr, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= cr * cr;
   }
 
   update(dt, player, width, height) {
@@ -69,14 +93,8 @@ export class Level3 {
 
     if (this.completed) return;
 
-    const px = player.x + player.width * 0.5;
-    const py = player.y + player.height * 0.5;
-    const hitRadius = 15;
-
     for (const ore of this.ores) {
-      const dx = px - ore.x;
-      const dy = py - ore.y;
-      if (dx * dx + dy * dy <= (ore.r + hitRadius) ** 2) {
+      if (this._circleIntersectsRect(ore.x, ore.y, ore.r, player.x, player.y, player.width, player.height)) {
         player.reset(this.spawn.x, this.spawn.y);
         break;
       }
@@ -117,29 +135,62 @@ export class Level3 {
       ctx.restore();
     }
 
-    // Moving magnetic ore obstacles
+    // Moving magnetic ore obstacles with warning & tremor animations
     for (const ore of this.ores) {
       ctx.save();
       ctx.translate(ore.x, ore.y);
 
-      // Magnetic field ring
-      ctx.strokeStyle = `rgba(255, 94, 126, ${0.35 + pulse * 0.35})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, ore.r + 7 + pulse * 3, 0, Math.PI * 2);
-      ctx.stroke();
+      if (ore.state === "warning") {
+        // Dashed amber-red warning ring
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, ore.baseR + 14 + Math.sin(this.elapsed * 18) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
 
-      // Ore core
-      ctx.shadowColor = "#ff4d6d";
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = "#d9385a";
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "700 11px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("! TREMOR !", 0, -ore.baseR - 18);
+      } else if (ore.state === "tremor") {
+        // Expanding magnetic shockwave
+        ctx.strokeStyle = `rgba(255, 77, 109, ${0.55 + pulse * 0.4})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, ore.r + 10 + pulse * 6, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = `rgba(255, 94, 126, ${0.3 + pulse * 0.3})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, ore.r + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Rotating inner ore core
+      ctx.save();
+      ctx.rotate(this.elapsed * (ore.state === "tremor" ? 4.5 : 1.5));
+      ctx.shadowColor = ore.state === "warning" ? "#ffd166" : "#ff4d6d";
+      ctx.shadowBlur = ore.state === "tremor" ? 22 : 12;
+      ctx.fillStyle = ore.state === "tremor" ? "#ff3358" : "#d9385a";
       ctx.beginPath();
-      ctx.arc(0, 0, ore.r, 0, Math.PI * 2);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const rad = i % 2 === 0 ? ore.r : ore.r * 0.78;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
 
-      ctx.fillStyle = "#ffb3c1";
+      // Bright core highlight
+      ctx.fillStyle = ore.state === "warning" ? "#fff3b0" : "#ffb3c1";
       ctx.beginPath();
-      ctx.arc(-ore.r * 0.25, -ore.r * 0.25, ore.r * 0.35, 0, Math.PI * 2);
+      ctx.arc(0, 0, ore.baseR * 0.32, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
