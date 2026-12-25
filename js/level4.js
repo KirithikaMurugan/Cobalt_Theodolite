@@ -56,8 +56,9 @@ export class Level4 {
 
     if (this.supply.update(dt, input)) {
       this.supply.reset();
-      player.reset(this.spawn.x, this.spawn.y);
+      return "Supply chute destabilized (dry or overflow).";
     }
+    return null;
   }
 
   checkBeacon(player) {

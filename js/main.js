@@ -8,6 +8,10 @@ const mainMenu = document.getElementById("main-menu");
 const instructionsModal = document.getElementById("instructions-modal");
 const levelsModal = document.getElementById("levels-modal");
 const completeModal = document.getElementById("complete-modal");
+const failModal = document.getElementById("fail-modal");
+const failReasonText = document.getElementById("fail-reason");
+const btnRetryLevel = document.getElementById("btn-retry-level");
+const btnFailMenu = document.getElementById("btn-fail-menu");
 
 const btnPlay = document.getElementById("btn-play");
 const btnLevels = document.getElementById("btn-levels");
@@ -123,6 +127,7 @@ function showScreen(screen) {
   instructionsModal.classList.add("hidden");
   levelsModal.classList.add("hidden");
   completeModal.classList.add("hidden");
+  failModal.classList.add("hidden");
 
   if (screen === "menu") mainMenu.classList.remove("hidden");
   if (screen === "instructions") instructionsModal.classList.remove("hidden");
@@ -131,6 +136,7 @@ function showScreen(screen) {
     levelsModal.classList.remove("hidden");
   }
   if (screen === "complete") completeModal.classList.remove("hidden");
+  if (screen === "fail") failModal.classList.remove("hidden");
 }
 
 function startGame(levelIndex = 0) {
@@ -161,6 +167,11 @@ game.onLevelComplete = (levelIndex) => {
   showScreen("complete");
 };
 
+game.onLevelFail = (reason) => {
+  failReasonText.textContent = reason || "The survey operation was disrupted.";
+  showScreen("fail");
+};
+
 btnPlay.addEventListener("click", () => startGame(progress.highestUnlocked));
 btnSector1.addEventListener("click", () => startGame(0));
 btnSector2.addEventListener("click", () => startGame(1));
@@ -180,6 +191,16 @@ btnReplayLevel.addEventListener("click", () => {
 });
 
 btnCompleteMenu.addEventListener("click", () => {
+  playClickSound();
+  game.setMode("menu");
+  showScreen("menu");
+});
+
+btnRetryLevel.addEventListener("click", () => {
+  startGame(game.currentLevelIndex);
+});
+
+btnFailMenu.addEventListener("click", () => {
   playClickSound();
   game.setMode("menu");
   showScreen("menu");

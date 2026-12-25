@@ -102,16 +102,17 @@ export class Level5 {
     if (this.completed) return;
 
     if (this.supply.update(dt, input)) {
-      this._resetLevel(player);
-      return;
+      this.supply.reset();
+      return "Supply chute destabilized (dry or overflow).";
     }
 
     for (const ore of this.ores) {
       if (this._circleIntersectsRect(ore.x, ore.y, ore.r, player.x, player.y, player.width, player.height)) {
-        this._resetLevel(player);
-        break;
+        this.supply.reset();
+        return "Struck by a magnetic ore tremor.";
       }
     }
+    return null;
   }
 
   checkBeacon(player) {

@@ -95,10 +95,10 @@ export class Level3 {
 
     for (const ore of this.ores) {
       if (this._circleIntersectsRect(ore.x, ore.y, ore.r, player.x, player.y, player.width, player.height)) {
-        player.reset(this.spawn.x, this.spawn.y);
-        break;
+        return "Struck by a magnetic ore tremor.";
       }
     }
+    return null;
   }
 
   checkBeacon(player) {

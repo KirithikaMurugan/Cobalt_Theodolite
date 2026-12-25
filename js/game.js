@@ -29,6 +29,7 @@ export class Game {
     this.currentLevelIndex = 0;
     this.level = this.levels[0];
     this.onLevelComplete = null;
+    this.onLevelFail = null;
     this._completionNotified = false;
 
     this.score = 0;
@@ -70,6 +71,16 @@ export class Game {
     this.feedback.text = text;
     this.feedback.color = color;
     this.feedback.timer = duration;
+  }
+
+  triggerFail(reason) {
+    if (this.mode !== "playing") return;
+    this.mode = "failed";
+    this.score = Math.max(0, this.score - 25);
+    this.triggerFeedback("SECTOR FAILED", "#ff6b6b", 1.5);
+    if (this.onLevelFail) {
+      this.onLevelFail(reason);
+    }
   }
 
   setLevel(index) {
@@ -138,14 +149,17 @@ export class Game {
       this._wasBridgeActive = bridgeActive;
 
       if (this.level.update) {
-        this.level.update(dt, this.player, this.width, this.height, this.input);
+        const failReason = this.level.update(dt, this.player, this.width, this.height, this.input);
+        if (typeof failReason === "string" && failReason.length > 0) {
+          this.triggerFail(failReason);
+          return;
+        }
       }
 
-      // Respawn if player falls into the chasm
+      // Fail if player falls into the chasm
       if (this.player.y > this.height + 40) {
-        this.score = Math.max(0, this.score - 25);
-        this.triggerFeedback("-25 FELL INTO CHASM", "#ff6b6b");
-        this.player.reset(this.level.spawn.x, this.level.spawn.y);
+        this.triggerFail("Fell into the deep-mine chasm.");
+        return;
       }
 
       const completed = this.level.checkBeacon(this.player);
